@@ -1,11 +1,14 @@
 const { MongoClient } = require("mongodb")
-const Db = process.env.ATLAS_URI
+
+
+const Db = process.env.ATLAS_URI || "mongodb://root:password@localhost:27017/employees?authSource=admin"
+
 const client = new MongoClient(Db, {
     useNewUrlParser: true,
     useUnifiedTopology: true
 })
 
-var _db
+let _db
 
 module.exports = {
     connectToMongoDB: async function (callback) {
@@ -13,7 +16,6 @@ module.exports = {
             await client.connect()
             _db = client.db("employees")
             console.log("Successfully connected to MongoDB.")
-            
             return callback(null)
         } catch (error) {
             return callback(error)
@@ -24,3 +26,4 @@ module.exports = {
         return _db
     }
 }
+
