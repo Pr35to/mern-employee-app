@@ -1,0 +1,98 @@
+version: "3.9"
+
+# ---------- NETWORKS ----------
+networks:
+  mern-net:
+
+# ---------- VOLUMES ----------
+volumes:
+  mongo-data:
+
+# ---------- SERVICES ----------
+services:
+  # 1) MongoDB (DB)
+  mongo:
+    image: mongo:6
+    container_name: mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: employees
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: password
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - mern-net
+
+  # 2) Mongo Express (graphical DB UI)
+  mongo-express:
+    image: mongo-express:1.0.2-20
+    container_name: mongo-express
+    restart: unless-stopped
+    depends_on:
+      - mongo
+    environment:
+      ME_CONFIG_MONGODB_SERVER: mongo
+      ME_CONFIG_MONGODB_PORT: 27017
+      ME_CONFIG_MONGODB_ADMINUSERNAME: root
+      ME_CONFIG_MONGODB_ADMINPASSWORD: password
+      ME_CONFIG_MONGODB_AUTH_DATABASE: admin
+      # set to "true" and add creds to protect the UI if you want
+      ME_CONFIG_BASICAUTH: "true"
+      ME_CONFIG_BASICAUTH_USERNAME: me_admin
+      ME_CONFIG_BASICAUTH_PASSWORD: me_secret
+      ME_CONFIG_SITE_BASEURL: /db/
+      # if you prefer a single URI, you can use the line below instead:
+      # ME_CONFIG_MONGODB_URL: mongodb://root:password@mongo:27017/?authSource=admin
+    networks:
+      - mern-net
+    # NOTE: no host port here; it will be exposed via Nginx at /db/
+
+  # 3) Backend API (Node/Express)
+  backend:
+    build: ./server
+    container_name: employee-backend
+    restart: unless-stopped
+    environment:
+      PORT: 5000
+      ATLAS_URI: "mongodb://root:password@mongo:27017/employees?authSource=admin"
+    depends_on:
+      - mongo
+    networks:
+      - mern-net
+    # no host port; routed through Nginx at /api/
+
+  # 4) Frontend (React)
+  frontend:
+    build: ./client
+    container_name: employee-frontend
+    restart: unless-stopped
+    environment:
+      # Frontend will call the backend via the same origin path /api/
+      # so no hard-coded host is necessary; leave CRA dev server defaults.
+      # If your frontend needs it, you can set:
+      # REACT_APP_BACKEND_URL=/api
+      NODE_ENV: production
+    networks:
+      - mern-net
+    # no host port; routed through Nginx at /
+
+  # 5) Nginx reverse proxy (HTTP->HTTPS, routes to FE/BE/DB UI)
+  nginx:
+    image: nginx:latest
+    container_name: employee-nginx
+    restart: unless-stopped
+    depends_on:
+      - frontend
+      - backend
+      - mongo-express
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      # Put your TLS certs in ./certs as: fullchain.pem and privkey.pem
+      - ./certs:/etc/nginx/certs:ro
+    networks:
+      - mern-net
+
