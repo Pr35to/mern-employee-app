@@ -1,6 +1,8 @@
 import React, { useState } from "react"
 import { useNavigate } from "react-router-dom"
 
+const API_BASE = process.env.REACT_APP_BACKEND_URL || "";
+
 export default function Create() {
     const [form, setForm] = useState({
         name: "",
@@ -19,7 +21,7 @@ export default function Create() {
         e.preventDefault()
 
         const newPerson = { ...form }
-        const response = await fetch(`${process.env.REACT_APP_YOUR_HOSTNAME}/record/add`, {
+        const response = await fetch(`${API_BASE}/record/add`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
